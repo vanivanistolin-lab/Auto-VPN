@@ -1,18 +1,9 @@
 package org.autovpn.incy;
-import android.accessibilityservice.AccessibilityService;
-import android.view.accessibility.AccessibilityEvent;
-import android.os.SystemClock;
-import android.os.Handler;
-import android.os.Looper;
-import android.net.ConnectivityManager;
-import android.net.NetworkCapabilities;
-public class WatchService extends AccessibilityService {
- private long last=-5000;
- private final Handler handler=new Handler(Looper.getMainLooper());
- private boolean vpnActive(){ ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE); if(cm==null)return false; for(android.net.Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
- private void connect(){if(vpnActive())return; long now=SystemClock.elapsedRealtime();if(now-last<5000)return;last=now;MainActivity.connect(this);}
- @Override protected void onServiceConnected(){super.onServiceConnected();getSharedPreferences("state",0).edit().putBoolean("connected",true).apply();}
- @Override public void onAccessibilityEvent(AccessibilityEvent e){if(e==null||e.getPackageName()==null)return;String p=e.getPackageName().toString();if(p.equals("com.openai.chatgpt")||p.equals("com.google.android.apps.bard")||p.equals("com.google.android.googlequicksearchbox"))connect();}
- @Override public void onInterrupt(){}
- @Override public void onDestroy(){getSharedPreferences("state",0).edit().putBoolean("connected",false).apply();handler.removeCallbacksAndMessages(null);super.onDestroy();}
+import android.app.*;import android.app.usage.*;import android.content.*;import android.os.*;import android.net.*;
+public class WatchService extends Service {
+ private final Handler h=new Handler(Looper.getMainLooper());private long cursor,last;
+ private boolean vpn(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
+ private final Runnable tick=new Runnable(){public void run(){try{long now=System.currentTimeMillis();UsageStatsManager u=(UsageStatsManager)getSystemService(USAGE_STATS_SERVICE);UsageEvents events=u.queryEvents(cursor,now);cursor=now;UsageEvents.Event e=new UsageEvents.Event();boolean match=false;while(events!=null&&events.hasNextEvent()){events.getNextEvent(e);String p=e.getPackageName();if(e.getEventType()==UsageEvents.Event.ACTIVITY_RESUMED && ("com.openai.chatgpt".equals(p)||"com.google.android.apps.bard".equals(p)||"com.google.android.googlequicksearchbox".equals(p)))match=true;}if(match&&!vpn()&&SystemClock.elapsedRealtime()-last>3000){last=SystemClock.elapsedRealtime();MainActivity.connect(WatchService.this);}}catch(RuntimeException ex){android.util.Log.w("AutoVPN","Monitoring error",ex);}h.postDelayed(this,1000);}};
+ public void onCreate(){super.onCreate();NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("watch","Auto VPN",NotificationManager.IMPORTANCE_LOW));PendingIntent pi=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);startForeground(1,new Notification.Builder(this,"watch").setSmallIcon(android.R.drawable.ic_lock_idle_lock).setContentTitle("Auto VPN работает").setContentText("Ожидание запуска ChatGPT или Gemini").setContentIntent(pi).setOngoing(true).build());cursor=System.currentTimeMillis()-2000;last=-4000;h.post(tick);}
+ public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}public IBinder onBind(Intent i){return null;}public void onDestroy(){h.removeCallbacksAndMessages(null);super.onDestroy();}
 }
