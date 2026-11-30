@@ -1,0 +1,6 @@
+package org.autovpn.incy;
+import android.app.Activity; import android.os.Bundle; import android.content.Intent; import android.provider.Settings; import android.widget.*;
+public class MainActivity extends Activity {
+ static void connect(android.content.Context c){ Intent i=new Intent("llc.itdev.incy.CONNECT"); i.setClassName("llc.itdev.incy","llc.itdev.incy.receiver.VpnIntentReceiver"); c.sendBroadcast(i); }
+ public void onCreate(Bundle b){super.onCreate(b); LinearLayout l=new LinearLayout(this); l.setOrientation(1); l.setPadding(32,48,32,32); TextView t=new TextView(this); t.setText("Auto VPN\n\nСначала подключите INCY вручную и разрешите VPN. Затем включите службу Auto VPN в специальных возможностях. При открытии ChatGPT или Gemini отправляется команда подключения INCY. VPN остаётся включённым."); t.setTextSize(18); l.addView(t); Button a=new Button(this); a.setText("Включить автоматизацию"); a.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))); l.addView(a); Button test=new Button(this); test.setText("Проверить подключение INCY"); test.setOnClickListener(v->{connect(this); Toast.makeText(this,"Команда отправлена. Проверьте значок VPN.",Toast.LENGTH_LONG).show();}); l.addView(test); setContentView(l); }
+}
